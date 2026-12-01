@@ -218,7 +218,11 @@ test("real owner: register, draft, rooms, uploads, private preview, publication 
     .locator('[role="gridcell"]:not([aria-disabled="true"])')
     .nth(1)
     .click();
-  await dialog.locator(".booking-slots button:not(:disabled)").first().click();
+  await dialog
+    .getByRole("group", { name: "Horarios disponibles" })
+    .getByRole("radio")
+    .first()
+    .check();
   await dialog.locator(".modal-content").screenshot({
     path: info.outputPath("reserva-horarios.png"),
     animations: "disabled",

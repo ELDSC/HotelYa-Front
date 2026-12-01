@@ -38,13 +38,18 @@ export function todayInPeru() {
   return peruDate.format(new Date());
 }
 
-export function slotLabel(startsAt: string, endsAt: string) {
+export function reservationSlotTimes(startsAt: string, endsAt: string) {
   const start = new Date(startsAt);
   const end = new Date(endsAt);
-  const time = `${reservationHour.format(start)}–${reservationHour.format(end)}`;
-  return peruDate.format(start) === peruDate.format(end)
-    ? time
-    : `${time} · salida ${reservationDay.format(end)}`;
+  return {
+    arrival: reservationHour.format(start),
+    departure: reservationHour.format(end),
+    arrivalDay: reservationDay.format(start),
+    departureDay:
+      peruDate.format(start) === peruDate.format(end)
+        ? null
+        : reservationDay.format(end),
+  };
 }
 
 export function isBookable(

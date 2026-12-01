@@ -37,7 +37,11 @@ import type {
   ReservationSlot,
 } from "../../types/reservations";
 import { formatMoney, rateModeLabel, stayDuration } from "../../utils/rates";
-import { isBookable, slotLabel, todayInPeru } from "../../utils/reservations";
+import {
+  isBookable,
+  reservationSlotTimes,
+  todayInPeru,
+} from "../../utils/reservations";
 import { Api } from "../core/api";
 import { Auth } from "../core/auth";
 import { integer, serverError } from "../core/forms";
@@ -49,6 +53,14 @@ export interface BookingDraft {
   quantity: number;
   startsAt: string;
 }
+
+const arrivalPeriods = [
+  { label: "Madrugada", startsAt: 0 },
+  { label: "Mañana", startsAt: 6 },
+  { label: "Tarde", startsAt: 12 },
+  { label: "Noche", startsAt: 18 },
+];
+const visibleSlotLimit = 3;
 
 function dateStruct(date: string): NgbDateStruct {
   const [year, month, day] = date.split("-").map(Number);
@@ -81,10 +93,60 @@ export class Booking {
   private readonly destroy = inject(DestroyRef);
   readonly modal = inject(NgbActiveModal);
   readonly status = signal<Availability | null>(null);
-  readonly availableSlots = computed(
-    () => this.status()?.slots.filter((slot) => slot.available) ?? [],
-  );
+  readonly slotPeriods = computed(() => {
+    const options = (this.status()?.slots ?? [])
+      .filter((slot) => slot.available)
+      .map((slot) => ({
+        slot,
+        ...reservationSlotTimes(slot.startsAt, slot.endsAt),
+      }));
+    return arrivalPeriods
+      .map(({ label, startsAt }, index) => {
+        const endsAt = arrivalPeriods[index + 1]?.startsAt ?? 24;
+        return {
+          label,
+          options: options.filter(({ arrival }) => {
+            const hour = Number(arrival.slice(0, 2));
+            return hour >= startsAt && hour < endsAt;
+          }),
+        };
+      })
+      .filter(({ options }) => options.length > 0);
+  });
   readonly slot = signal<ReservationSlot | null>(null);
+  private readonly chosenPeriod = signal<string | null>(null);
+  readonly activePeriod = computed(() => {
+    const periods = this.slotPeriods();
+    return (
+      periods.find(({ label }) => label === this.chosenPeriod()) ??
+      periods.find(({ options }) =>
+        options.some(({ slot }) => slot.startsAt === this.slot()?.startsAt),
+      ) ??
+      periods.at(0)
+    );
+  });
+  private readonly expanded = signal<boolean | null>(null);
+  readonly showAllSlots = computed(() => {
+    const selectedIndex =
+      this.activePeriod()?.options.findIndex(
+        ({ slot }) => slot.startsAt === this.slot()?.startsAt,
+      ) ?? -1;
+    return this.expanded() ?? selectedIndex >= visibleSlotLimit;
+  });
+  readonly extraSlots = computed(
+    () => (this.activePeriod()?.options.length ?? 0) - visibleSlotLimit,
+  );
+  readonly visibleSlots = computed(
+    () =>
+      this.activePeriod()?.options.slice(
+        0,
+        this.showAllSlots() ? undefined : visibleSlotLimit,
+      ) ?? [],
+  );
+  readonly selectedTimes = computed(() => {
+    const slot = this.slot();
+    return slot ? reservationSlotTimes(slot.startsAt, slot.endsAt) : null;
+  });
   readonly loading = signal(false);
   readonly submitting = signal(false);
   readonly availabilityError = signal("");
@@ -109,7 +171,6 @@ export class Booking {
   readonly formatMoney = formatMoney;
   readonly rateModeLabel = rateModeLabel;
   readonly stayDuration = stayDuration;
-  readonly slotLabel = slotLabel;
   hotel!: HotelDetail;
   room!: RoomTypeDetail;
   rates: RateInfo[] = [];
@@ -164,6 +225,15 @@ export class Booking {
     );
   }
 
+  selectPeriod(label: string) {
+    this.chosenPeriod.set(label);
+    this.expanded.set(null);
+  }
+
+  toggleMoreSlots() {
+    this.expanded.set(!this.showAllSlots());
+  }
+
   choose(slot: ReservationSlot) {
     if (this.slot()?.startsAt === slot.startsAt) return;
     this.slot.set(slot);
@@ -175,6 +245,8 @@ export class Booking {
     const generation = ++this.generation;
     this.status.set(null);
     this.slot.set(null);
+    this.chosenPeriod.set(null);
+    this.expanded.set(null);
     this.requestId = null;
     this.availabilityError.set("");
     if (!this.hotel || this.form.invalid) {

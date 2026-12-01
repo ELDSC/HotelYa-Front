@@ -47,17 +47,123 @@
 
 .booking-hours h4 {
   font-size: 1rem;
+  margin-bottom: 0.2rem;
 }
 
-.booking-slots {
+.booking-hours-zone {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.booking-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  background: var(--color-secondary);
+}
+
+.booking-periods label {
+  position: relative;
+  flex: 1 0 4.75rem;
+  cursor: pointer;
+}
+
+.booking-periods span {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-  gap: 0.5rem;
+  min-height: 44px;
+  place-items: center;
+  padding-inline: 0.25rem;
+  border-radius: 9px;
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.booking-slots button[aria-pressed="true"] {
-  background: var(--color-primary, #223249);
-  color: #fff;
+.booking-periods input:checked + span {
+  background: var(--color-primary);
+  color: var(--color-text-light);
+}
+
+.booking-periods input:focus-visible + span,
+.booking-slot:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.booking-slot-headings,
+.booking-slot {
+  display: grid;
+  grid-template-columns: 3fr 4fr 1.25rem;
+  align-items: center;
+  column-gap: 0.5rem;
+  padding-inline: 0.625rem;
+}
+
+.booking-slot-headings {
+  padding-bottom: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.booking-slot {
+  min-height: 47px;
+  padding-block: 0.25rem;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-slot:hover,
+.booking-slot:has(input:checked) {
+  background: var(--color-surface-hover);
+}
+
+.booking-slot-departure {
+  color: var(--color-text-muted);
+}
+
+.booking-slot-departure small {
+  display: block;
+}
+
+.booking-slot input {
+  justify-self: center;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.booking-more {
+  min-height: 44px;
+  padding: 0 0.625rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.booking-slot-summary {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border-radius: 8px;
+  background: var(--color-secondary);
+  color: var(--color-primary);
+  font-size: 0.875rem;
+}
+
+.booking-slot-summary span {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
 }
 
 @media (max-width: 600px) {

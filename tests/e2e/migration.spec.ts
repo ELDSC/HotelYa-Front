@@ -448,6 +448,7 @@ test("editing presentation preserves every existing card returned by the API", a
 test("booking restores the guest selection and refreshes a conflicting quote", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.route(`${api}/api/auth/login`, (route) =>
     route.fulfill({ json: account }),
   );
@@ -468,18 +469,17 @@ test("booking restores the guest selection and refreshes a conflicting quote", a
           today,
           total,
           currency: "PEN",
-          slots: [
-            {
-              startsAt: `${date}T19:00:00Z`,
-              endsAt: new Date(Date.parse(`${date}T19:00:00Z`) + 6 * 3600000),
-              available: false,
-            },
-            {
-              startsAt: `${date}T20:00:00Z`,
-              endsAt: new Date(Date.parse(`${date}T20:00:00Z`) + 6 * 3600000),
-              available: url.searchParams.get("quantity") === "2",
-            },
-          ],
+          slots: [5, 13, 16, 17, 18, 19, 20, 21, 23].map((hour) => {
+            const startsAt = new Date(
+              Date.parse(`${date}T00:00:00Z`) + hour * 3600000,
+            );
+            return {
+              startsAt,
+              endsAt: new Date(startsAt.getTime() + 6 * 3600000),
+              available:
+                hour !== 16 && url.searchParams.get("quantity") === "2",
+            };
+          }),
         },
       });
     },
@@ -488,6 +488,7 @@ test("booking restores the guest selection and refreshes a conflicting quote", a
     const body = route.request().postDataJSON();
     expect(body.quantity).toBe(2);
     expect(body.mode).toBe("PACKAGE");
+    expect(body.startsAt).toMatch(/T20:00:00\.000Z$/);
     expect(body.total).toBe(total);
     if (++attempts === 1) {
       total = 140;
@@ -515,12 +516,14 @@ test("booking restores the guest selection and refreshes a conflicting quote", a
   const dialog = page.getByRole("dialog");
   const quantity = dialog.getByLabel("Cantidad de paquetes");
   const confirm = dialog.getByRole("button", { name: "Confirmar reserva" });
+  const periods = dialog.getByRole("group", { name: "Franja de llegada" });
+  const slots = dialog.getByRole("group", { name: "Horarios disponibles" });
   await expect(
     dialog.getByText(
       "No hay horarios disponibles en esta fecha. Elige otro día.",
     ),
   ).toBeVisible();
-  await expect(dialog.locator(".booking-slots button")).toHaveCount(0);
+  await expect(slots).toHaveCount(0);
   await quantity.fill("0");
   await expect(confirm).toBeDisabled();
   await quantity.fill("2");
@@ -528,10 +531,32 @@ test("booking restores the guest selection and refreshes a conflicting quote", a
   const calendar = dialog.locator("ngb-datepicker");
   await expect(calendar).toBeVisible();
   await calendar.locator('[role="gridcell"][aria-selected="true"]').click();
-  const selected = dialog.locator(".booking-slots button");
-  await expect(selected).toHaveCount(1);
-  await expect(selected).toBeEnabled();
-  await selected.click();
+  await expect(periods.getByRole("radio", { name: "Madrugada" })).toBeChecked();
+  await dialog.getByText("Mañana", { exact: true }).click();
+  await expect(slots.getByRole("radio")).toHaveCount(1);
+  await expect(slots.getByRole("radio", { name: /Llegada 11:00/ })).toHaveCount(
+    0,
+  );
+  await dialog.getByText("Tarde", { exact: true }).click();
+  await expect(slots.getByRole("radio")).toHaveCount(3);
+  await dialog.getByRole("button", { name: "Ver 2 horarios más" }).click();
+  await expect(slots.getByRole("radio")).toHaveCount(5);
+  await dialog.getByRole("button", { name: "Ver menos horarios" }).click();
+  await expect(slots.getByRole("radio")).toHaveCount(3);
+  await dialog.getByRole("button", { name: "Ver 2 horarios más" }).click();
+  const selected = slots.getByRole("radio", {
+    name: "Llegada 15:00, salida 21:00",
+  });
+  await selected.check();
+  await dialog.getByText("Noche", { exact: true }).click();
+  await expect(
+    slots.getByRole("radio", { name: /Llegada 18:00, salida 00:00 del / }),
+  ).toBeVisible();
+  await expect(dialog.locator(".booking-slot-summary")).toContainText(
+    "15:00 → 21:00",
+  );
+  await dialog.getByText("Tarde", { exact: true }).click();
+  await expect(selected).toBeChecked();
   await confirm.click();
   await expect(page).toHaveURL(/acceder\?next=/);
   await page.getByLabel("Correo electrónico").fill(account.user.email);
@@ -541,7 +566,7 @@ test("booking restores the guest selection and refreshes a conflicting quote", a
     .last()
     .click();
   await expect(quantity).toHaveValue("2");
-  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  await expect(selected).toBeChecked();
   await confirm.click();
   await expect(dialog.getByRole("alert")).toContainText(
     "El horario o el precio cambió.",

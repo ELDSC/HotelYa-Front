@@ -86,26 +86,75 @@
         }
         @if (status(); as available) {
           <section class="booking-hours" aria-labelledby="booking-hours-title">
-            <h4 id="booking-hours-title">
-              Horarios disponibles · hora de Perú
-            </h4>
+            <h4 id="booking-hours-title">Elige tu hora de llegada</h4>
+            <p class="booking-hours-zone">Hora de Perú</p>
             @if (!available.slots.length) {
               <p>La duración elegida no cabe en el horario del hotel.</p>
-            } @else if (!availableSlots().length) {
+            } @else if (!slotPeriods().length) {
               <p>No hay horarios disponibles en esta fecha. Elige otro día.</p>
             } @else {
-              <div class="booking-slots">
-                @for (option of availableSlots(); track option.startsAt) {
-                  <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    [attr.aria-pressed]="slot()?.startsAt === option.startsAt"
-                    (click)="choose(option)"
-                  >
-                    {{ slotLabel(option.startsAt, option.endsAt) }}
-                  </button>
-                }
+              @if (slotPeriods().length > 1) {
+                <fieldset class="booking-periods">
+                  <legend class="visually-hidden">Franja de llegada</legend>
+                  @for (period of slotPeriods(); track period.label) {
+                    <label>
+                      <input
+                        type="radio"
+                        class="visually-hidden"
+                        name="booking-period"
+                        [checked]="activePeriod()?.label === period.label"
+                        (change)="selectPeriod(period.label)"
+                      />
+                      <span>{{ period.label }}</span>
+                    </label>
+                  }
+                </fieldset>
+              }
+              <div class="booking-slot-headings" aria-hidden="true">
+                <span>Llegada</span>
+                <span>Salida</span>
               </div>
+              <fieldset id="booking-slots">
+                <legend class="visually-hidden">Horarios disponibles</legend>
+                @for (option of visibleSlots(); track option.slot.startsAt) {
+                  <label class="booking-slot">
+                    <strong>{{ option.arrival }}</strong>
+                    <span class="booking-slot-departure">
+                      {{ option.departure }}
+                      @if (option.departureDay) {
+                        <small>{{ option.departureDay }}</small>
+                      }
+                    </span>
+                    <input
+                      type="radio"
+                      name="booking-slot"
+                      aria-label="Llegada {{ option.arrival }}, salida {{
+                        option.departure
+                      }}{{
+                        option.departureDay ? ' del ' + option.departureDay : ''
+                      }}"
+                      [checked]="slot()?.startsAt === option.slot.startsAt"
+                      (change)="choose(option.slot)"
+                    />
+                  </label>
+                }
+              </fieldset>
+              @if (extraSlots() > 0) {
+                <button
+                  type="button"
+                  class="booking-more"
+                  aria-controls="booking-slots"
+                  [attr.aria-expanded]="showAllSlots()"
+                  (click)="toggleMoreSlots()"
+                >
+                  @if (showAllSlots()) {
+                    Ver menos horarios
+                  } @else {
+                    Ver {{ extraSlots() }}
+                    {{ extraSlots() === 1 ? "horario más" : "horarios más" }}
+                  }
+                </button>
+              }
             }
           </section>
         }
@@ -125,6 +174,23 @@
       </fieldset>
     </div>
     <div class="booking-actions">
+      @if (slotPeriods().length) {
+        <div class="booking-slot-summary" aria-live="polite">
+          @if (selectedTimes(); as times) {
+            <span>Horario seleccionado</span>
+            <strong>
+              {{ times.arrivalDay }}, {{ times.arrival }} →
+              @if (times.departureDay) {
+                {{ times.departureDay }},
+              }
+              {{ times.departure }}
+            </strong>
+          } @else {
+            <span>Horario de tu reserva</span>
+            <strong>Selecciona una hora de llegada</strong>
+          }
+        </div>
+      }
       @if (status(); as available) {
         <div class="inquiry-summary" aria-live="polite">
           @if (selectedRate(); as rate) {
